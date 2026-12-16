@@ -19,6 +19,8 @@ public class PanelInputBatch extends JPanel {
 
     private JButton btnSimpan;
     private JButton btnEdit;
+    private JButton btnTambahVariasi;
+
 
     // Menyimpan data jenis buah yang dipilih dari database
     private static class PilihanBuah {
@@ -59,8 +61,10 @@ public class PanelInputBatch extends JPanel {
         cmbLevel = new JComboBox<>(new Integer[]{1, 2, 3, 4, 5});
         btnSimpan = new JButton("Simpan Batch");
         btnEdit = new JButton("Edit Batch");
+        btnTambahVariasi = new JButton("Tambah Variasi");
         btnSimpan.addActionListener(e -> simpanBatch());
         btnEdit.addActionListener(e -> editBatch());
+        btnTambahVariasi.addActionListener(e -> tambahVariasi());
     }
 
     // Membuat tampilan panel
