@@ -57,6 +57,7 @@ class PanelMonitoringStok extends JPanel {
         synchronized (daftarBatch) {
             for (BatchBuah b : daftarBatch) {
                 if (b.stokKg > 0.0001) {
+                    String info = b.kesegaranDanKegunaan != null ? b.kesegaranDanKegunaan : "";
                     model.addRow(new Object[]{
                             b.idBatch,
                             b.namaBuah,
@@ -65,7 +66,7 @@ class PanelMonitoringStok extends JPanel {
                             String.format("Rp %.0f", b.hargaAwalPerKg),
                             String.format("Rp %.0f", b.hargaAktifPerKg),
                             b.usiaHari,
-                            b.kesegaranDanKegunaan
+                            info
                     });
                 }
             }

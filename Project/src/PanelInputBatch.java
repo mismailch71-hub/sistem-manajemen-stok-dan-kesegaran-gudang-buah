@@ -134,7 +134,7 @@ class PanelInputBatch extends JPanel {
                         try (PreparedStatement ps = conn.prepareStatement(insSql, Statement.RETURN_GENERATED_KEYS)) {
                             ps.setString(1, nama);
                             ps.setString(2, kategori);
-                            ps.setDouble(3, "CEPAT_MATANG".equals(kategori) ? 2000 : ("SEDANG".equals(kategori) ? 1200 : 700));
+                            ps.setDouble(3, "CEPAT_MATANG".equals(kategori) ? 0.12 : ("SEDANG".equals(kategori) ? 0.05 : 0.02));
                             ps.setInt(4, "CEPAT_MATANG".equals(kategori) ? 5 : ("SEDANG".equals(kategori) ? 10 : 20));
                             ps.executeUpdate();
                             try (ResultSet keys = ps.getGeneratedKeys()) {
@@ -153,14 +153,6 @@ class PanelInputBatch extends JPanel {
         txtVariasiBaru.setText("");
     }
 
-    private BatchBuah buatSubclass(String idBatch, PilihanBuah pb, double kg, double harga, int level) {
-        return switch (pb.kategori) {
-            case "TAHAN_LAMA" -> new BuahTahanLama(idBatch, pb.idJenis, pb.namaBuah, kg, harga, 0, level);
-            case "CEPAT_MATANG" -> new BuahCepatMatang(idBatch, pb.idJenis, pb.namaBuah, kg, harga, 0, level);
-            default -> new BuahSedang(idBatch, pb.idJenis, pb.namaBuah, kg, harga, 0, level);
-        };
-    }
-
     private void simpanBatch() {
         PilihanBuah pb = (PilihanBuah) cmbJenis.getSelectedItem();
         if (pb == null) {
@@ -171,11 +163,22 @@ class PanelInputBatch extends JPanel {
             double kg = Double.parseDouble(txtBeratKg.getText().trim().replace(',', '.'));
             double harga = Double.parseDouble(txtHargaKg.getText().trim().replace(',', '.'));
             int level = (Integer) cmbLevel.getSelectedItem();
-            String id = txtIdBatch.getText().trim();
 
-            BatchBuah batch = buatSubclass(id, pb, kg, harga, level);
+            if (kg <= 0 || harga <= 0) {
+                JOptionPane.showMessageDialog(this, "Berat (kg) dan harga/kg harus lebih dari 0.");
+                return;
+            }
+
+            String id = txtIdBatch.getText().trim();
+            BatchBuah batch = BatchBuah.buatBatch(pb.kategori, id, pb.idJenis, pb.namaBuah, kg, harga, 0, level);
+
             synchronized (daftarBatch) {
                 daftarBatch.add(batch);
+            }
+
+            String infoDb = batch.kesegaranDanKegunaan;
+            if (infoDb != null && infoDb.length() > 120) {
+                infoDb = infoDb.substring(0, 120);
             }
 
             try (Connection conn = DatabaseHelper.getConnection();
@@ -189,7 +192,7 @@ class PanelInputBatch extends JPanel {
                 ps.setDouble(5, batch.hargaAktifPerKg);
                 ps.setInt(6, batch.usiaHari);
                 ps.setInt(7, batch.levelKesegaran);
-                ps.setString(8, batch.kesegaranDanKegunaan);
+                ps.setString(8, infoDb);
                 ps.executeUpdate();
             } catch (SQLException ignored) {
             }
@@ -211,21 +214,31 @@ class PanelInputBatch extends JPanel {
         synchronized (daftarBatch) {
             for (BatchBuah b : daftarBatch) {
                 if (b.idBatch.equalsIgnoreCase(id.trim())) {
-                    String stokStr = JOptionPane.showInputDialog(this, "Stok (kg) baru:", b.stokKg);
+                    String stokStr = JOptionPane.showInputDialog(this, "Stok (kg) baru (>= 0):", b.stokKg);
                     if (stokStr == null) return;
-                    String hargaStr = JOptionPane.showInputDialog(this, "Harga awal/kg baru:", b.hargaAwalPerKg);
+                    String hargaStr = JOptionPane.showInputDialog(this, "Harga awal/kg baru (> 0):", b.hargaAwalPerKg);
                     if (hargaStr == null) return;
                     String levelStr = JOptionPane.showInputDialog(this, "Level kesegaran (1-5):", b.levelKesegaran);
                     if (levelStr == null) return;
 
                     try {
-                        b.editData(
-                                b.namaBuah,
-                                b.kategori,
-                                Double.parseDouble(stokStr.trim().replace(',', '.')),
-                                Double.parseDouble(hargaStr.trim().replace(',', '.')),
-                                Integer.parseInt(levelStr.trim())
-                        );
+                        double stokBaru = Double.parseDouble(stokStr.trim().replace(',', '.'));
+                        double hargaBaru = Double.parseDouble(hargaStr.trim().replace(',', '.'));
+                        int levelBaru = Integer.parseInt(levelStr.trim());
+
+                        if (stokBaru < 0 || hargaBaru <= 0 || levelBaru < 1 || levelBaru > 5) {
+                            JOptionPane.showMessageDialog(this, "Stok >= 0, harga > 0, dan level harus 1 sampai 5.");
+                            return;
+                        }
+
+                        // Kategori tidak diubah agar tetap sesuai subclass aslinya
+                        b.editData(b.namaBuah, b.kategori, stokBaru, hargaBaru, levelBaru);
+
+                        String infoDb = b.kesegaranDanKegunaan;
+                        if (infoDb != null && infoDb.length() > 120) {
+                            infoDb = infoDb.substring(0, 120);
+                        }
+
                         try (Connection conn = DatabaseHelper.getConnection();
                              PreparedStatement ps = conn.prepareStatement(
                                      "UPDATE batch_buah SET stok_kg = ?, harga_awal_per_kg = ?, harga_aktif_per_kg = ?, " +
@@ -234,7 +247,7 @@ class PanelInputBatch extends JPanel {
                             ps.setDouble(2, b.hargaAwalPerKg);
                             ps.setDouble(3, b.hargaAktifPerKg);
                             ps.setInt(4, b.levelKesegaran);
-                            ps.setString(5, b.kesegaranDanKegunaan);
+                            ps.setString(5, infoDb);
                             ps.setString(6, b.idBatch);
                             ps.executeUpdate();
                         } catch (SQLException ignored) {
