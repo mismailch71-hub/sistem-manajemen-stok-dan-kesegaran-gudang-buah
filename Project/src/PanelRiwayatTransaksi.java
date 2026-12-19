@@ -1,17 +1,34 @@
 import java.awt.*;
-import java.sql.*;
+import java.util.List;
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
+import javax.swing.border.*;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.JTableHeader;
 
 public class PanelRiwayatTransaksi extends JPanel {
 
+    // Warna tema sesuai screenshot UI Gudang Buah
+    private static final Color HIJAU_UTAMA  = new Color(0x1E, 0x46, 0x31);
+    private static final Color BG_PANEL     = new Color(0xF4, 0xF8, 0xF5);
+    private static final Color WARNA_ZEBRA  = new Color(0xED, 0xF4, 0xEF);
+    private static final Color WARNA_BORDER = new Color(0xC9, 0xD8, 0xCE);
+    private static final Color WARNA_TEKS   = new Color(0x1F, 0x2D, 0x24);
+
     private final StafGudang stafAktif;
-    private final JComboBox<String> cmbFilterTipe = new JComboBox<>(new String[]{"SEMUA", "MASUK", "KELUAR"});
+    private final TransaksiDAO transaksiDAO = new TransaksiDAO();
+
+    private final JComboBox<String> cmbFilter = new JComboBox<>(
+            new String[]{"SEMUA", "MASUK", "TERDISTRIBUSI", "BUSUK", "RUSAK"}
+    );
     private final JButton btnRefresh = new JButton("Muat Ulang");
+    private final JLabel lblRingkasan = new JLabel("Total catatan: 0 | Total nilai: Rp 0");
 
     private final DefaultTableModel model = new DefaultTableModel(
-            new String[]{"ID Transaksi", "Tipe", "Tanggal", "Total Nilai (Rp)", "Keterangan", "ID Staf"},
+            new String[]{
+                    "ID Transaksi", "ID Batch", "Nama Buah", "Status",
+                    "Jumlah (Kg)", "Harga/Kg", "Total Nilai (Rp)", "Keterangan", "Staf", "Waktu"
+            },
             0
     ) {
         @Override
@@ -20,66 +37,137 @@ public class PanelRiwayatTransaksi extends JPanel {
         }
     };
 
-    private final JTable tabelRiwayat = new JTable(model);
+    private final JTable tabel = new JTable(model);
 
     public PanelRiwayatTransaksi(StafGudang stafAktif) {
         this.stafAktif = stafAktif;
+        buatTampilan();
+        muatRiwayat();
+    }
 
-        setLayout(new BorderLayout(10, 10));
-        setBorder(new EmptyBorder(20, 25, 20, 25));
+    private void buatTampilan() {
+        setLayout(new BorderLayout(10, 12));
+        setBackground(BG_PANEL);
+        setBorder(new CompoundBorder(
+                new LineBorder(WARNA_BORDER, 1),
+                new EmptyBorder(20, 25, 20, 25)
+        ));
+
+        // Bagian atas: Judul & Filter
+        JPanel panelAtas = new JPanel(new BorderLayout());
+        panelAtas.setOpaque(false);
 
         JLabel judul = new JLabel("RIWAYAT TRANSAKSI GUDANG");
         judul.setFont(new Font("Arial", Font.BOLD, 20));
-
-        JPanel panelAtas = new JPanel(new BorderLayout());
+        judul.setForeground(Color.BLACK);
         panelAtas.add(judul, BorderLayout.WEST);
 
         JPanel panelFilter = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        panelFilter.setOpaque(false);
         panelFilter.add(new JLabel("Filter:"));
-        panelFilter.add(cmbFilterTipe);
+        cmbFilter.setBackground(Color.WHITE);
+        panelFilter.add(cmbFilter);
         panelFilter.add(btnRefresh);
         panelAtas.add(panelFilter, BorderLayout.EAST);
 
         add(panelAtas, BorderLayout.NORTH);
-        add(new JScrollPane(tabelRiwayat), BorderLayout.CENTER);
 
-        cmbFilterTipe.addActionListener(e -> muatRiwayat());
+        // Tabel riwayat dengan tema hijau
+        aturTabel();
+        JScrollPane scroll = new JScrollPane(tabel);
+        scroll.setBorder(new LineBorder(WARNA_BORDER, 1));
+        scroll.getViewport().setBackground(Color.WHITE);
+        add(scroll, BorderLayout.CENTER);
+
+        // Bar ringkasan di bawah
+        JPanel panelBawah = new JPanel(new BorderLayout());
+        panelBawah.setBackground(Color.WHITE);
+        panelBawah.setBorder(new CompoundBorder(
+                new LineBorder(WARNA_BORDER, 1),
+                new EmptyBorder(8, 12, 8, 12)
+        ));
+        lblRingkasan.setFont(new Font("Arial", Font.BOLD, 12));
+        lblRingkasan.setForeground(HIJAU_UTAMA);
+        panelBawah.add(lblRingkasan, BorderLayout.WEST);
+        add(panelBawah, BorderLayout.SOUTH);
+
+        cmbFilter.addActionListener(e -> muatRiwayat());
         btnRefresh.addActionListener(e -> muatRiwayat());
-
-        muatRiwayat();
     }
 
+    private void aturTabel() {
+        tabel.setRowHeight(26);
+        tabel.setGridColor(WARNA_BORDER);
+        tabel.setForeground(WARNA_TEKS);
+        tabel.setFillsViewportHeight(true);
+
+        JTableHeader header = tabel.getTableHeader();
+        header.setBackground(HIJAU_UTAMA);
+        header.setForeground(Color.WHITE);
+        header.setFont(new Font("Arial", Font.BOLD, 12));
+        header.setPreferredSize(new Dimension(0, 32));
+        header.setReorderingAllowed(false);
+
+        // Zebra striping sederhana
+        tabel.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+            @Override
+            public Component getTableCellRendererComponent(JTable table, Object value,
+                                                           boolean isSelected, boolean hasFocus,
+                                                           int row, int col) {
+                JLabel lbl = (JLabel) super.getTableCellRendererComponent(
+                        table, value, isSelected, hasFocus, row, col);
+                if (!isSelected) {
+                    lbl.setBackground(row % 2 == 0 ? Color.WHITE : WARNA_ZEBRA);
+                    lbl.setForeground(WARNA_TEKS);
+                }
+                lbl.setBorder(new EmptyBorder(0, 6, 0, 6));
+                if (col == 4 || col == 5 || col == 6) {
+                    lbl.setHorizontalAlignment(SwingConstants.RIGHT);
+                } else if (col == 0 || col == 1 || col == 3) {
+                    lbl.setHorizontalAlignment(SwingConstants.CENTER);
+                } else {
+                    lbl.setHorizontalAlignment(SwingConstants.LEFT);
+                }
+                return lbl;
+            }
+        });
+    }
+
+    // Membaca ulang riwayat transaksi langsung dari MySQL melalui TransaksiDAO
     public void muatRiwayat() {
         model.setRowCount(0);
-        String filter = (String) cmbFilterTipe.getSelectedItem();
-
+        String filter = (String) cmbFilter.getSelectedItem();
         boolean pakaiFilter = filter != null && !"SEMUA".equals(filter);
-        String sql = pakaiFilter
-                ? "SELECT id_transaksi, tipe_transaksi, tanggal_transaksi, total_nilai, keterangan, id_staf_pic FROM transaksi WHERE tipe_transaksi = ? ORDER BY tanggal_transaksi DESC"
-                : "SELECT id_transaksi, tipe_transaksi, tanggal_transaksi, total_nilai, keterangan, id_staf_pic FROM transaksi ORDER BY tanggal_transaksi DESC";
 
-        try (Connection conn = DatabaseHelper.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-
-            if (pakaiFilter) {
-                ps.setString(1, filter);
-            }
-
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    model.addRow(new Object[]{
-                            rs.getInt("id_transaksi"),
-                            rs.getString("tipe_transaksi"),
-                            rs.getTimestamp("tanggal_transaksi"),
-                            String.format("Rp %.0f", rs.getDouble("total_nilai")),
-                            rs.getString("keterangan"),
-                            rs.getInt("id_staf_pic")
-                    });
-                }
-            }
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, "Gagal memuat riwayat transaksi:\n" + ex.getMessage(),
-                    "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
+        List<TransaksiDAO.RowTransaksi> daftar = transaksiDAO.ambilSemuaRiwayat();
+        if (transaksiDAO.pesanError != null) {
+            lblRingkasan.setText("Gagal memuat riwayat: " + transaksiDAO.pesanError);
+            return;
         }
+
+        int totalCatatan = 0;
+        double totalNilai = 0;
+
+        for (TransaksiDAO.RowTransaksi r : daftar) {
+            if (pakaiFilter && !filter.equals(r.statusTampil)) {
+                continue;
+            }
+            model.addRow(new Object[]{
+                    r.idTransaksi,
+                    r.idBatch,
+                    r.namaBuah,
+                    r.statusTampil,
+                    String.format("%.2f", r.jumlahKg),
+                    String.format("Rp %.0f", r.hargaSatuan),
+                    String.format("Rp %.0f", r.totalNilai),
+                    r.keterangan,
+                    r.namaStaf,
+                    r.tanggalTransaksi != null ? r.tanggalTransaksi.toString() : "-"
+            });
+            totalCatatan++;
+            totalNilai += r.totalNilai;
+        }
+
+        lblRingkasan.setText(String.format("Total catatan: %d | Total nilai: Rp %.0f", totalCatatan, totalNilai));
     }
 }

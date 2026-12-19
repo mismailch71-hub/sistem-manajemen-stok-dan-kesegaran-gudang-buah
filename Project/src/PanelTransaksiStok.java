@@ -1,22 +1,38 @@
 import java.awt.*;
-import java.sql.*;
 import java.util.List;
+import java.util.Locale;
 import javax.swing.*;
-import javax.swing.border.EmptyBorder;
+import javax.swing.border.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 
 public class PanelTransaksiStok extends JPanel {
+
+    // Warna tema sesuai screenshot UI Gudang Buah
+    private static final Color HIJAU_UTAMA = new Color(0x1E, 0x46, 0x31);
+    private static final Color BG_PANEL    = new Color(0xF4, 0xF8, 0xF5);
+    private static final Color BG_MINT     = new Color(0xE4, 0xF0, 0xE8);
+    private static final Color WARNA_BORDER = new Color(0xC9, 0xD8, 0xCE);
+    private static final Color WARNA_TEKS   = new Color(0x1F, 0x2D, 0x24);
 
     private final List<BatchBuah> daftarBatch;
     private final StafGudang stafAktif;
     private final Runnable saatBerubah;
 
+    private final BatchBuahDAO batchBuahDAO = new BatchBuahDAO();
+    private final TransaksiDAO transaksiDAO = new TransaksiDAO();
+
+    private JTextField txtIdTransaksi;
     private JComboBox<BatchBuah> cmbBatch;
-    private JComboBox<String> cmbTipe;
+    private JComboBox<String> cmbStatus;
     private JTextField txtJumlahKg;
-    private JTextField txtPihakAtauAlasan;
+    private JTextField txtHargaPerKg;
+    private JLabel lblTotalNilai;
+    private JTextField txtTujuanSumber;
     private JTextField txtKeterangan;
+    private JLabel lblTujuanSumber;
     private JButton btnProses;
-    private JButton btnMuatUlang;
+    private JButton btnRefresh;
 
     public PanelTransaksiStok(List<BatchBuah> daftarBatch, StafGudang stafAktif, Runnable saatBerubah) {
         this.daftarBatch = daftarBatch;
@@ -29,204 +45,286 @@ public class PanelTransaksiStok extends JPanel {
     }
 
     private void buatKomponen() {
+        txtIdTransaksi = new JTextField(15);
+        txtIdTransaksi.setEditable(false);
+        txtIdTransaksi.setBackground(new Color(0xEE, 0xF1, 0xEF));
+        gayaBorderField(txtIdTransaksi);
+
         cmbBatch = new JComboBox<>();
+        cmbBatch.setBackground(Color.WHITE);
         cmbBatch.setRenderer(new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index,
                                                           boolean isSelected, boolean cellHasFocus) {
                 super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
-                if (value instanceof BatchBuah b) {
+                if (value instanceof BatchBuah) {
+                    BatchBuah b = (BatchBuah) value;
                     setText(String.format("%s - %s (%.2f kg)", b.idBatch, b.namaBuah, b.stokKg));
                 }
                 return this;
             }
         });
 
-        cmbTipe = new JComboBox<>(new String[]{"MASUK", "KELUAR"});
-        txtJumlahKg = new JTextField(15);
-        txtPihakAtauAlasan = new JTextField(15);
-        txtKeterangan = new JTextField(15);
+        cmbStatus = new JComboBox<>(new String[]{"MASUK", "TERDISTRIBUSI", "BUSUK", "RUSAK"});
+        cmbStatus.setBackground(Color.WHITE);
 
-        btnProses = new JButton("Proses Transaksi");
-        btnMuatUlang = new JButton("Refresh Batch");
+        txtJumlahKg = buatFieldInput();
+        txtHargaPerKg = buatFieldInput();
+        txtTujuanSumber = buatFieldInput();
+        txtKeterangan = buatFieldInput();
+
+        lblTujuanSumber = new JLabel("Sumber / Supplier");
+        lblTotalNilai = new JLabel("Rp 0");
+        lblTotalNilai.setFont(new Font("Arial", Font.BOLD, 13));
+        lblTotalNilai.setForeground(HIJAU_UTAMA);
+        lblTotalNilai.setOpaque(true);
+        lblTotalNilai.setBackground(BG_MINT);
+        lblTotalNilai.setBorder(new CompoundBorder(
+                new LineBorder(WARNA_BORDER, 1),
+                new EmptyBorder(6, 10, 6, 10)
+        ));
+
+        btnProses = new JButton("Catat Pergerakan");
+        btnRefresh = new JButton("Refresh Batch");
+
+        cmbBatch.addActionListener(e -> perbaruiHargaOtomatis());
+        cmbStatus.addActionListener(e -> perbaruiLabelTujuan());
+
+        DocumentListener listenerHitung = new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { hitungEstimasiTotal(); }
+            public void removeUpdate(DocumentEvent e) { hitungEstimasiTotal(); }
+            public void changedUpdate(DocumentEvent e) { hitungEstimasiTotal(); }
+        };
+        txtJumlahKg.getDocument().addDocumentListener(listenerHitung);
+        txtHargaPerKg.getDocument().addDocumentListener(listenerHitung);
 
         btnProses.addActionListener(e -> prosesTransaksi());
-        btnMuatUlang.addActionListener(e -> muatUlangBatch());
+        btnRefresh.addActionListener(e -> muatUlangBatch());
     }
 
     private void buatTampilan() {
-        setLayout(new BorderLayout(10, 10));
-        setBorder(new EmptyBorder(20, 25, 20, 25));
+        setLayout(new BorderLayout(10, 12));
+        setBackground(BG_PANEL);
+        setBorder(new CompoundBorder(
+                new LineBorder(WARNA_BORDER, 1),
+                new EmptyBorder(20, 25, 20, 25)
+        ));
 
-        JLabel judul = new JLabel("TRANSAKSI STOK MASUK & KELUAR");
+        // Judul panel mengikuti gaya screenshot
+        JLabel judul = new JLabel("TRANSAKSI & PERGERAKAN STOK");
         judul.setFont(new Font("Arial", Font.BOLD, 20));
-        add(judul, BorderLayout.NORTH);
+        judul.setForeground(Color.BLACK);
+        JPanel panelJudul = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        panelJudul.setOpaque(false);
+        panelJudul.add(judul);
+        add(panelJudul, BorderLayout.NORTH);
 
+        // Form 2 kolom (label kiri, input lebar di kanan)
         JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(new EmptyBorder(10, 10, 10, 10));
+        form.setOpaque(false);
+        form.setBorder(new EmptyBorder(12, 0, 12, 0));
+
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(8, 8, 8, 8);
         gbc.fill = GridBagConstraints.HORIZONTAL;
 
-        int row = 0;
-        tambahBaris(form, gbc, row++, "Pilih Batch Buah", cmbBatch);
-        tambahBaris(form, gbc, row++, "Jenis Transaksi", cmbTipe);
-        tambahBaris(form, gbc, row++, "Jumlah (Kg)", txtJumlahKg);
-        tambahBaris(form, gbc, row++, "Supplier / Alasan Keluar", txtPihakAtauAlasan);
-        tambahBaris(form, gbc, row++, "Keterangan", txtKeterangan);
+        int baris = 0;
+        tambahBaris(form, gbc, baris++, new JLabel("ID Transaksi"), txtIdTransaksi);
+        tambahBaris(form, gbc, baris++, new JLabel("Pilih Batch Buah"), cmbBatch);
+        tambahBaris(form, gbc, baris++, new JLabel("Status Pergerakan"), cmbStatus);
+        tambahBaris(form, gbc, baris++, new JLabel("Jumlah (Kg)"), txtJumlahKg);
+        tambahBaris(form, gbc, baris++, new JLabel("Harga per Kg (Rp)"), txtHargaPerKg);
+        tambahBaris(form, gbc, baris++, new JLabel("Estimasi Total Nilai"), lblTotalNilai);
+        tambahBaris(form, gbc, baris++, lblTujuanSumber, txtTujuanSumber);
+        tambahBaris(form, gbc, baris++, new JLabel("Keterangan"), txtKeterangan);
 
-        add(form, BorderLayout.CENTER);
+        JPanel bungkusForm = new JPanel(new BorderLayout());
+        bungkusForm.setOpaque(false);
+        bungkusForm.add(form, BorderLayout.NORTH);
+        add(bungkusForm, BorderLayout.CENTER);
 
-        JPanel bawah = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 8));
-        bawah.add(btnProses);
-        bawah.add(btnMuatUlang);
-        add(bawah, BorderLayout.SOUTH);
+        // Tombol di tengah bawah seperti screenshot Input Batch
+        JPanel panelTombol = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 8));
+        panelTombol.setOpaque(false);
+        panelTombol.add(btnProses);
+        panelTombol.add(btnRefresh);
+        add(panelTombol, BorderLayout.SOUTH);
     }
 
-    private void tambahBaris(JPanel panel, GridBagConstraints gbc, int baris, String label, JComponent comp) {
+    private JTextField buatFieldInput() {
+        JTextField field = new JTextField(15);
+        field.setBackground(Color.WHITE);
+        field.setForeground(WARNA_TEKS);
+        gayaBorderField(field);
+        return field;
+    }
+
+    private void gayaBorderField(JTextField field) {
+        field.setBorder(new CompoundBorder(
+                new LineBorder(WARNA_BORDER, 1),
+                new EmptyBorder(5, 8, 5, 8)
+        ));
+    }
+
+    private void tambahBaris(JPanel panel, GridBagConstraints gbc, int baris, JLabel label, JComponent input) {
+        label.setForeground(WARNA_TEKS);
         gbc.gridx = 0;
         gbc.gridy = baris;
-        gbc.weightx = 0;
-        panel.add(new JLabel(label), gbc);
+        gbc.weightx = 0.15;
+        panel.add(label, gbc);
 
         gbc.gridx = 1;
-        gbc.weightx = 1;
-        panel.add(comp, gbc);
+        gbc.weightx = 0.85;
+        panel.add(input, gbc);
     }
 
+    // Mengambil ulang daftar batch dari MySQL dan menyinkronkan ke list bersama
     public void muatUlangBatch() {
-        BatchBuah terpilihSebelumnya = (BatchBuah) cmbBatch.getSelectedItem();
-        cmbBatch.removeAllItems();
+        String idTerpilih = null;
+        if (cmbBatch.getSelectedItem() instanceof BatchBuah) {
+            idTerpilih = ((BatchBuah) cmbBatch.getSelectedItem()).idBatch;
+        }
 
-        synchronized (daftarBatch) {
-            for (BatchBuah b : daftarBatch) {
-                cmbBatch.addItem(b);
+        List<BatchBuah> dariDb = batchBuahDAO.ambilSemuaBatch();
+        if (batchBuahDAO.pesanError == null && daftarBatch != null) {
+            synchronized (daftarBatch) {
+                daftarBatch.clear();
+                daftarBatch.addAll(dariDb);
             }
         }
 
-        if (terpilihSebelumnya != null) {
+        cmbBatch.removeAllItems();
+        if (daftarBatch != null) {
+            synchronized (daftarBatch) {
+                for (BatchBuah b : daftarBatch) {
+                    cmbBatch.addItem(b);
+                }
+            }
+        }
+
+        if (idTerpilih != null) {
             for (int i = 0; i < cmbBatch.getItemCount(); i++) {
-                if (cmbBatch.getItemAt(i).idBatch.equals(terpilihSebelumnya.idBatch)) {
+                if (cmbBatch.getItemAt(i).idBatch.equals(idTerpilih)) {
                     cmbBatch.setSelectedIndex(i);
                     break;
                 }
             }
         }
+
+        txtIdTransaksi.setText(transaksiDAO.buatIdTransaksiOtomatis());
+        perbaruiHargaOtomatis();
+    }
+
+    private void perbaruiHargaOtomatis() {
+        if (cmbBatch.getSelectedItem() instanceof BatchBuah) {
+            BatchBuah b = (BatchBuah) cmbBatch.getSelectedItem();
+            txtHargaPerKg.setText(String.format(Locale.US, "%.0f", b.hargaAktifPerKg));
+        }
+        hitungEstimasiTotal();
+    }
+
+    private void perbaruiLabelTujuan() {
+        String status = (String) cmbStatus.getSelectedItem();
+        if ("MASUK".equals(status)) {
+            lblTujuanSumber.setText("Sumber / Supplier");
+        } else if ("TERDISTRIBUSI".equals(status)) {
+            lblTujuanSumber.setText("Tujuan Distribusi");
+        } else {
+            lblTujuanSumber.setText("Penyebab / Lokasi");
+        }
+    }
+
+    private void hitungEstimasiTotal() {
+        try {
+            double jumlah = Double.parseDouble(txtJumlahKg.getText().trim().replace(',', '.'));
+            double harga = Double.parseDouble(txtHargaPerKg.getText().trim().replace(',', '.'));
+            if (jumlah < 0 || harga < 0) {
+                lblTotalNilai.setText("Rp 0");
+                return;
+            }
+            lblTotalNilai.setText(String.format("Rp %.0f", jumlah * harga));
+        } catch (NumberFormatException e) {
+            lblTotalNilai.setText("Rp 0");
+        }
     }
 
     private void prosesTransaksi() {
-        BatchBuah batch = (BatchBuah) cmbBatch.getSelectedItem();
-        if (batch == null) {
+        if (!(cmbBatch.getSelectedItem() instanceof BatchBuah)) {
             JOptionPane.showMessageDialog(this, "Pilih batch buah terlebih dahulu.",
                     "Peringatan", JOptionPane.WARNING_MESSAGE);
             return;
         }
+        BatchBuah batch = (BatchBuah) cmbBatch.getSelectedItem();
 
         double jumlahKg;
+        double hargaPerKg;
         try {
-            jumlahKg = Double.parseDouble(txtJumlahKg.getText().trim());
-            if (Double.isNaN(jumlahKg) || Double.isInfinite(jumlahKg) || jumlahKg <= 0) {
+            jumlahKg = Double.parseDouble(txtJumlahKg.getText().trim().replace(',', '.'));
+            hargaPerKg = Double.parseDouble(txtHargaPerKg.getText().trim().replace(',', '.'));
+            if (jumlahKg <= 0 || hargaPerKg < 0) {
                 throw new NumberFormatException();
             }
-        } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Jumlah (Kg) harus berupa angka lebih dari 0.",
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Jumlah (Kg) harus > 0 dan harga tidak boleh negatif.",
                     "Input Tidak Valid", JOptionPane.WARNING_MESSAGE);
-            txtJumlahKg.requestFocus();
             return;
         }
 
-        String tipe = (String) cmbTipe.getSelectedItem();
-        String infoTambahan = txtPihakAtauAlasan.getText().trim();
-        String keterangan = txtKeterangan.getText().trim();
+        String idTrx = txtIdTransaksi.getText().trim();
+        String status = (String) cmbStatus.getSelectedItem();
+        String tujuan = txtTujuanSumber.getText().trim();
+        String ket = txtKeterangan.getText().trim();
+        String ketGabungan = gabungKeterangan(status, tujuan, ket);
         int idStaf = (stafAktif != null) ? stafAktif.idStaf : 1;
 
-        double stokBaru;
-        if ("KELUAR".equals(tipe)) {
-            if (jumlahKg > batch.stokKg + 1e-9) {
-                JOptionPane.showMessageDialog(this,
-                        String.format("Stok tidak mencukupi. Sisa stok: %.2f kg", batch.stokKg),
-                        "Stok Kurang", JOptionPane.WARNING_MESSAGE);
-                return;
-            }
-            stokBaru = Math.max(0.0, batch.stokKg - jumlahKg);
+        // Buat objek sesuai hierarki OOP TransaksiGudang
+        TransaksiGudang trx;
+        if ("MASUK".equals(status)) {
+            trx = new TransaksiMasuk(idTrx, batch.idBatch, idStaf, jumlahKg, hargaPerKg);
         } else {
-            stokBaru = batch.stokKg + jumlahKg;
+            trx = new TransaksiKeluar(idTrx, batch.idBatch, idStaf, jumlahKg, hargaPerKg, ketGabungan);
         }
 
-        double subtotal = jumlahKg * batch.hargaAktifPerKg;
+        // Simpan transaksi + update stok_kg + simpan stok_keluar dalam satu transaksi JDBC
+        boolean berhasil = transaksiDAO.prosesTransaksiDanStok(trx, status, ketGabungan);
+        if (!berhasil) {
+            JOptionPane.showMessageDialog(this,
+                    "Gagal menyimpan transaksi:\n" + transaksiDAO.pesanError,
+                    "Kesalahan", JOptionPane.ERROR_MESSAGE);
+            return;
+        }
 
-        // Sesuaikan nama kolom/tabel dengan skrip SQL & DAO tim Anda
-        String sqlUpdateStok = "UPDATE batch_buah SET stok_kg = ? WHERE id_batch = ?";
-        String sqlInsertTransaksi = "INSERT INTO transaksi (tipe_transaksi, total_item, total_nilai, keterangan, id_staf_pic) VALUES (?, ?, ?, ?, ?)";
-        String sqlInsertDetail = "INSERT INTO detail_transaksi (id_transaksi, id_batch, jumlah_kg, subtotal) VALUES (?, ?, ?, ?)";
-        String sqlInsertKeluar = "INSERT INTO stok_keluar (id_batch, jumlah_kg, alasan_keluar, id_staf_eksekusi) VALUES (?, ?, ?, ?)";
-
-        try (Connection conn = DatabaseHelper.getConnection()) {
-            conn.setAutoCommit(false);
-
-            try (PreparedStatement psStok = conn.prepareStatement(sqlUpdateStok);
-                 PreparedStatement psTrx = conn.prepareStatement(sqlInsertTransaksi, Statement.RETURN_GENERATED_KEYS)) {
-
-                psStok.setDouble(1, stokBaru);
-                psStok.setString(2, batch.idBatch);
-                psStok.executeUpdate();
-
-                String ketGabungan = keterangan.isEmpty() ? infoTambahan : infoTambahan + " - " + keterangan;
-                psTrx.setString(1, tipe);
-                psTrx.setInt(2, 1);
-                psTrx.setDouble(3, subtotal);
-                psTrx.setString(4, ketGabungan);
-                psTrx.setInt(5, idStaf);
-                psTrx.executeUpdate();
-
-                try (ResultSet keys = psTrx.getGeneratedKeys()) {
-                    if (keys.next()) {
-                        long idTrx = keys.getLong(1);
-                        try (PreparedStatement psDet = conn.prepareStatement(sqlInsertDetail)) {
-                            psDet.setLong(1, idTrx);
-                            psDet.setString(2, batch.idBatch);
-                            psDet.setDouble(3, jumlahKg);
-                            psDet.setDouble(4, subtotal);
-                            psDet.executeUpdate();
-                        }
-                    }
-                }
-
-                if ("KELUAR".equals(tipe)) {
-                    try (PreparedStatement psKeluar = conn.prepareStatement(sqlInsertKeluar)) {
-                        psKeluar.setString(1, batch.idBatch);
-                        psKeluar.setDouble(2, jumlahKg);
-                        psKeluar.setString(3, infoTambahan.isEmpty() ? "KELUAR" : infoTambahan);
-                        psKeluar.setInt(4, idStaf);
-                        psKeluar.executeUpdate();
-                    }
-                }
-
-                conn.commit();
-            } catch (SQLException ex) {
-                conn.rollback();
-                throw ex;
-            } finally {
-                conn.setAutoCommit(true);
+        // Perbarui stok di memory agar langsung sinkron di PanelMonitoringStok
+        synchronized (daftarBatch) {
+            if ("MASUK".equals(status)) {
+                batch.tambahStok(jumlahKg);
+            } else {
+                batch.keluarkanStok(jumlahKg);
             }
+        }
 
-            synchronized (daftarBatch) {
-                batch.stokKg = stokBaru;
-            }
+        JOptionPane.showMessageDialog(this,
+                String.format("Transaksi %s berhasil disimpan!\nID: %s\nBatch: %s (%s)\nTotal: Rp %.0f",
+                        status, idTrx, batch.idBatch, batch.namaBuah, trx.hitungTotalNilai()));
 
-            JOptionPane.showMessageDialog(this, "Transaksi " + tipe + " berhasil dicatat.");
-            txtJumlahKg.setText("");
-            txtPihakAtauAlasan.setText("");
-            txtKeterangan.setText("");
+        txtJumlahKg.setText("");
+        txtTujuanSumber.setText("");
+        txtKeterangan.setText("");
+
+        if (saatBerubah != null) {
+            saatBerubah.run();
+        } else {
             muatUlangBatch();
-
-            if (saatBerubah != null) {
-                saatBerubah.run();
-            }
-
-        } catch (SQLException ex) {
-            JOptionPane.showMessageDialog(this, "Gagal memproses transaksi:\n" + ex.getMessage(),
-                    "Kesalahan Database", JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private String gabungKeterangan(String status, String tujuan, String ket) {
+        if (!tujuan.isEmpty() && !ket.isEmpty()) return tujuan + " - " + ket;
+        if (!tujuan.isEmpty()) return tujuan;
+        if (!ket.isEmpty()) return ket;
+        if ("MASUK".equals(status)) return "Stok Masuk Gudang";
+        if ("TERDISTRIBUSI".equals(status)) return "Distribusi Cabang";
+        if ("BUSUK".equals(status)) return "Buah Busuk";
+        return "Barang Rusak";
     }
 }
