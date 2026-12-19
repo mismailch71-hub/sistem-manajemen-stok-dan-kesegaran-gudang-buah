@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost:3306
--- Generation Time: Dec 14, 2026 at 11:31 AM
+-- Generation Time: Dec 19, 2026 at 08:13 AM
 -- Server version: 8.4.3
 -- PHP Version: 8.3.36
 
@@ -37,7 +37,7 @@ CREATE TABLE `batch_buah` (
   `level_kesegaran` int NOT NULL DEFAULT '5',
   `kesegaran_dan_kegunaan` varchar(120) NOT NULL,
   `tanggal_masuk` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
 
@@ -67,13 +67,19 @@ CREATE TABLE `staf_gudang` (
   `dibuat_pada` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-INSERT INTO `staf_gudang` (`id_staf`, `username`, `password`, `nama_lengkap`, `dibuat_pada`) VALUES
-(1, 'admin', SHA2('admin123', 256), 'Operator Utama Gudang', '2026-12-14 19:31:33'),
-(2, 'staf1', SHA2('staf123', 256), 'Staf Operasional 1', '2026-12-14 19:31:33')
-ON DUPLICATE KEY UPDATE
-  `password` = VALUES(`password`),
-  `nama_lengkap` = VALUES(`nama_lengkap`);
+--
+-- Dumping data for table `staf_gudang`
+--
 
+INSERT INTO `staf_gudang` (`id_staf`, `username`, `password`, `nama_lengkap`, `dibuat_pada`) VALUES
+(1, 'admin', '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9', 'Operator Utama Gudang', '2026-12-14 19:31:33'),
+(2, 'staf1', 'd55ed37faf535e9b24d7baa04173735b9565d3421d4fb672b18f2730e27fc5c8', 'Staf Operasional 1', '2026-12-14 19:31:33');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `stok_keluar`
+--
 
 CREATE TABLE `stok_keluar` (
   `id_keluar` int NOT NULL,
@@ -102,7 +108,7 @@ CREATE TABLE `transaksi_gudang` (
   `harga_satuan` double NOT NULL,
   `total_nilai` double NOT NULL,
   `tanggal_transaksi` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
-) ;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 --
 -- Indexes for dumped tables
