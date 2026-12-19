@@ -1,5 +1,5 @@
 public interface KontrolStok {
     void tambahStok(double kg);
 
-    boolean keluarkanStok(double kg);
+    void keluarkanStok(double kg);
 }

@@ -1,4 +1,6 @@
 public class BuahCepatMatang extends BatchBuah {
+    static final double FAKTOR = 1.4;
+
     BuahCepatMatang(String idBatch, int idJenis, String namaBuah, double stokKg, double hargaAwalPerKg, int usiaHari, int levelKesegaran) {
         super(idBatch, idJenis, namaBuah, stokKg, hargaAwalPerKg, usiaHari, levelKesegaran);
     }
@@ -9,22 +11,16 @@ public class BuahCepatMatang extends BatchBuah {
     }
 
     @Override
-    int getHariPerLevel() {
-        return 1;
+    void prosesHarian() {
+        majukanHari(1);
     }
 
     @Override
-    double getSusutHargaHarian() {
-        return 0.12;
-    }
-
-    @Override
-    public boolean isLayakDiolah() {
-        return levelKesegaran >= 2 && levelKesegaran <= 4;
-    }
-
-    @Override
-    public String getRekomendasiOlahan() {
-        return "Keripik, Bolu, Smoothie";
+    double hitungHarga() {
+        double harga = hargaSetelahSusut(FAKTOR);
+        if (levelKesegaran <= 2) {
+            harga = harga * 0.8; // udah mulai busuk, potong 20% lg
+        }
+        return harga;
     }
 }

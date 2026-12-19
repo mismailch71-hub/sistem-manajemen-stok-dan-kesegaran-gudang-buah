@@ -1,4 +1,6 @@
-public abstract class BatchBuah implements KontrolStok, DapatDiolah {
+public abstract class BatchBuah implements KontrolStok {
+    static final double SUSUT_DASAR = 0.04;
+
     String idBatch;
     int idJenis;
     String namaBuah;
@@ -19,34 +21,32 @@ public abstract class BatchBuah implements KontrolStok, DapatDiolah {
         this.hargaAwalPerKg = hargaAwalPerKg;
         this.usiaHari = usiaHari;
         this.levelKesegaran = batasiLevel(levelKesegaran);
-        hitungHargaAktif();
+        hargaAktifPerKg = hitungHarga();
         perbaruiKesegaranDanKegunaan();
     }
 
     abstract String getKategori();
 
-    abstract int getHariPerLevel();
+    abstract void prosesHarian();
 
-    abstract double getSusutHargaHarian();
+    abstract double hitungHarga();
 
-    void prosesHarian() {
+    void majukanHari(int hariPerLevel) {
         usiaHari++;
-
-        if (levelKesegaran > 1 && usiaHari % getHariPerLevel() == 0) {
+        if (levelKesegaran > 1 && usiaHari % hariPerLevel == 0) {
             levelKesegaran--;
         }
-
-        hitungHargaAktif();
+        hargaAktifPerKg = hitungHarga();
         perbaruiKesegaranDanKegunaan();
     }
 
-    void hitungHargaAktif() {
-        double harga = hargaAwalPerKg - (hargaAwalPerKg * getSusutHargaHarian() * usiaHari);
+    double hargaSetelahSusut(double faktor) {
+        double harga = hargaAwalPerKg - (hargaAwalPerKg * SUSUT_DASAR * faktor * usiaHari);
         double batasBawah = hargaAwalPerKg * 0.10; // note: harga aktif minimal 10% dri harga awal
         if (harga < batasBawah) {
             harga = batasBawah;
         }
-        hargaAktifPerKg = harga;
+        return harga;
     }
 
     @Override
@@ -58,26 +58,35 @@ public abstract class BatchBuah implements KontrolStok, DapatDiolah {
     }
 
     @Override
-    public boolean keluarkanStok(double kg) {
-        if (kg <= 0 || kg > stokKg) {
-            return false;
+    public void keluarkanStok(double kg) {
+        if (kg <= 0) {
+            throw new IllegalArgumentException("Jumlah keluar harus lebih dari 0");
         }
-        stokKg = stokKg - kg;
-        return true;
+        if (kg > stokKg + 1e-9) {
+            throw new IllegalArgumentException("Stok tidak cukup, sisa " + stokKg + " kg");
+        }
+        stokKg = Math.max(0, stokKg - kg);
     }
 
-    @Override
-    public boolean isLayakDiolah() {
-        return levelKesegaran == 2 || levelKesegaran == 3;
-    }
-
-    // INGET DISINI: blm jadi, nanti disini cek input dulu (kategori gk boleh ganti, stok gak minus, harga > 0, level 1-5)
     void editData(String namaBuah, String kategori, double stokKg, double hargaAwalPerKg, int levelKesegaran) {
+        // NOTE: kategori nempel ke subclass, kalo mau ganti kategori hrs bikin object baru lwt buatBatch()
+        if (!kategori.equals(getKategori())) {
+            throw new IllegalArgumentException("Kategori tidak bisa diganti, buat batch baru");
+        }
+        if (stokKg < 0) {
+            throw new IllegalArgumentException("Stok tidak boleh minus");
+        }
+        if (hargaAwalPerKg <= 0) {
+            throw new IllegalArgumentException("Harga awal harus lebih dari 0");
+        }
+        if (levelKesegaran < 1 || levelKesegaran > 5) {
+            throw new IllegalArgumentException("Level kesegaran harus 1 sampai 5");
+        }
         this.namaBuah = namaBuah;
         this.stokKg = stokKg;
         this.hargaAwalPerKg = hargaAwalPerKg;
-        this.levelKesegaran = batasiLevel(levelKesegaran);
-        hitungHargaAktif();
+        this.levelKesegaran = levelKesegaran;
+        hargaAktifPerKg = hitungHarga();
         perbaruiKesegaranDanKegunaan();
     }
 
@@ -90,15 +99,18 @@ public abstract class BatchBuah implements KontrolStok, DapatDiolah {
     }
 
     String getKegunaan() {
-        if (levelKesegaran >= 4 && isLayakDiolah()) return "Jual Segar / Olah: " + getRekomendasiOlahan();
-        if (levelKesegaran >= 4) return "Jual Segar";
-        if (levelKesegaran == 3) return "Jual Promo / Olah: " + getRekomendasiOlahan();
-        if (levelKesegaran == 2) return "Olah: " + getRekomendasiOlahan();
-        return "Afkir (Kompos/Pakan)";
+        if (levelKesegaran >= 4) return "Jual Normal";
+        if (levelKesegaran == 3) return "Prioritas Keluar";
+        if (levelKesegaran == 2) return "Jual Diskon";
+        return "Afkir";
     }
 
     void perbaruiKesegaranDanKegunaan() {
         kesegaranDanKegunaan = "Lv " + levelKesegaran + " - " + getNamaKesegaran() + " | " + getKegunaan();
+    }
+
+    String getInfoKesegaranDanKegunaan() {
+        return kesegaranDanKegunaan;
     }
 
     private int batasiLevel(int level) {
@@ -109,9 +121,9 @@ public abstract class BatchBuah implements KontrolStok, DapatDiolah {
 
     // NOTE buat Paket C: pake ini di BatchBuahDAO pas baca dari DB biar subclassnya bener
     static BatchBuah buatBatch(String kategori, String idBatch, int idJenis, String namaBuah, double stokKg, double hargaAwalPerKg, int usiaHari, int levelKesegaran) {
-        if (kategori.equals("TAHAN_LAMA")) {
+        if ("TAHAN_LAMA".equals(kategori)) {
             return new BuahTahanLama(idBatch, idJenis, namaBuah, stokKg, hargaAwalPerKg, usiaHari, levelKesegaran);
-        } else if (kategori.equals("CEPAT_MATANG")) {
+        } else if ("CEPAT_MATANG".equals(kategori)) {
             return new BuahCepatMatang(idBatch, idJenis, namaBuah, stokKg, hargaAwalPerKg, usiaHari, levelKesegaran);
         } else {
             return new BuahSedang(idBatch, idJenis, namaBuah, stokKg, hargaAwalPerKg, usiaHari, levelKesegaran);

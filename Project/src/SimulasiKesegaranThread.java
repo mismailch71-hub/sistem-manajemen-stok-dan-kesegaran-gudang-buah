@@ -4,11 +4,15 @@ import javax.swing.SwingUtilities;
 public class SimulasiKesegaranThread implements Runnable {
     private final List<BatchBuah> daftarBatch;
     private final Runnable saatUpdate;
+    private final BatchBuahDAO batchBuahDAO = new BatchBuahDAO();
 
     private volatile boolean berjalan = true;
     private volatile boolean dijeda = false;
     private volatile int hariSimulasi = 0;
     private volatile int jedaMs = 3000;
+    private volatile boolean simpanKeDb = true;
+
+    private boolean errorDbSudahDicetak = false;
 
     public SimulasiKesegaranThread(List<BatchBuah> daftarBatch, Runnable saatUpdate) {
         this.daftarBatch = daftarBatch;
@@ -45,8 +49,23 @@ public class SimulasiKesegaranThread implements Runnable {
         }
     }
 
-    // INGAT DSINI: belum jadi, nnti update ke batch_buah (harga aktif, usia, level, kesegaran), ato tinggal panggil BatchBuahDAO klo Paket C udh jadi
+    // note: hrs kesimpen tiap hari, soalnya panel transaksi suka reload list dari DB
     private void simpanKeDatabase() {
+        if (!simpanKeDb) {
+            return;
+        }
+        boolean semuaBerhasil = true;
+        for (BatchBuah b : daftarBatch) {
+            if (!batchBuahDAO.updateHasilThread(b)) {
+                semuaBerhasil = false;
+            }
+        }
+        if (!semuaBerhasil && !errorDbSudahDicetak) {
+            System.out.println("Simulasi gagal simpan ke database: " + batchBuahDAO.pesanError);
+            errorDbSudahDicetak = true;
+        } else if (semuaBerhasil) {
+            errorDbSudahDicetak = false;
+        }
     }
 
     public boolean isDijeda() {
@@ -63,6 +82,10 @@ public class SimulasiKesegaranThread implements Runnable {
 
     public void setJedaMs(int jedaMs) {
         this.jedaMs = jedaMs;
+    }
+
+    public void setSimpanKeDb(boolean simpanKeDb) {
+        this.simpanKeDb = simpanKeDb;
     }
 
     public void hentikan() {

@@ -1,4 +1,6 @@
 public class BuahTahanLama extends BatchBuah {
+    static final double FAKTOR = 0.8;
+
     BuahTahanLama(String idBatch, int idJenis, String namaBuah, double stokKg, double hargaAwalPerKg, int usiaHari, int levelKesegaran) {
         super(idBatch, idJenis, namaBuah, stokKg, hargaAwalPerKg, usiaHari, levelKesegaran);
     }
@@ -9,17 +11,12 @@ public class BuahTahanLama extends BatchBuah {
     }
 
     @Override
-    int getHariPerLevel() {
-        return 4;
+    void prosesHarian() {
+        majukanHari(4);
     }
 
     @Override
-    double getSusutHargaHarian() {
-        return 0.02;
-    }
-
-    @Override
-    public String getRekomendasiOlahan() {
-        return "Jus, Selai, Pai";
+    double hitungHarga() {
+        return hargaSetelahSusut(FAKTOR);
     }
 }
