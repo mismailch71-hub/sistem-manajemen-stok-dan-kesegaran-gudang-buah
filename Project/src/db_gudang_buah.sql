@@ -62,21 +62,18 @@ CREATE TABLE `jenis_buah` (
 CREATE TABLE `staf_gudang` (
   `id_staf` int NOT NULL,
   `username` varchar(50) NOT NULL,
-  `password` varchar(100) NOT NULL,
+  `password` varchar(255) NOT NULL,
   `nama_lengkap` varchar(100) NOT NULL,
   `dibuat_pada` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
-ALTER TABLE `staf_gudang` MODIFY COLUMN `password` varchar(255) NOT NULL;
-UPDATE `staf_gudang` SET `password` = SHA2('admin123', 256) WHERE `username` = 'admin';
-UPDATE `staf_gudang` SET `password` = SHA2('staf123', 256) WHERE `username` = 'staf1';
+INSERT INTO `staf_gudang` (`id_staf`, `username`, `password`, `nama_lengkap`, `dibuat_pada`) VALUES
+(1, 'admin', SHA2('admin123', 256), 'Operator Utama Gudang', '2026-12-14 19:31:33'),
+(2, 'staf1', SHA2('staf123', 256), 'Staf Operasional 1', '2026-12-14 19:31:33')
+ON DUPLICATE KEY UPDATE
+  `password` = VALUES(`password`),
+  `nama_lengkap` = VALUES(`nama_lengkap`);
 
-
--- --------------------------------------------------------
-
---
--- Table structure for table `stok_keluar`
---
 
 CREATE TABLE `stok_keluar` (
   `id_keluar` int NOT NULL,

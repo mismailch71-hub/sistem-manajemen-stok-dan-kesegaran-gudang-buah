@@ -14,7 +14,7 @@ public class App {
             // Koleksi bersama (thread-safe) untuk batch buah yang dimonitor/diperbarui
             List<BatchBuah> daftarBatch = Collections.synchronizedList(new ArrayList<>());
 
-            // Tampilkan form login terlebih dahulu (Paket A)
+
             LoginFrame loginFrame = new LoginFrame(stafLogin -> {
                 if (stafLogin != null) {
                     MainGudangFrame mainFrame = new MainGudangFrame(stafLogin, daftarBatch);
