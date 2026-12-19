@@ -4,7 +4,7 @@ import java.sql.SQLException;
 
 public class DatabaseHelper {
     private static final String URL =
-            "jdbc:mysql://localhost:3306/db_gudang_buah?useSSL=false&serverTimezone=Asia/Makassar";
+            "jdbc:mysql://localhost:3306/db_gudang_buah";
     private static final String USER = "root";
     private static final String PASSWORD = "";
 

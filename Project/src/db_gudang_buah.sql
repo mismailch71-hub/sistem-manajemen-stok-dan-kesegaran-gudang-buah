@@ -67,13 +67,10 @@ CREATE TABLE `staf_gudang` (
   `dibuat_pada` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
---
--- Dumping data for table `staf_gudang`
---
+ALTER TABLE `staf_gudang` MODIFY COLUMN `password` varchar(255) NOT NULL;
+UPDATE `staf_gudang` SET `password` = SHA2('admin123', 256) WHERE `username` = 'admin';
+UPDATE `staf_gudang` SET `password` = SHA2('staf123', 256) WHERE `username` = 'staf1';
 
-INSERT INTO `staf_gudang` (`id_staf`, `username`, `password`, `nama_lengkap`, `dibuat_pada`) VALUES
-(1, 'admin', 'admin123', 'Operator Utama Gudang', '2026-12-14 19:31:33'),
-(2, 'staf1', 'staf123', 'Staf Operasional 1', '2026-12-14 19:31:33');
 
 -- --------------------------------------------------------
 

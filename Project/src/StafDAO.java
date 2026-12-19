@@ -1,3 +1,6 @@
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -8,6 +11,27 @@ import java.util.List;
 class StafDAO {
     String pesanError;
 
+    private String hashPassword(String password) {
+        if (password == null) {
+            return "";
+        }
+        // Hindari double-hash jika password sudah berupa SHA-256 hex 64 karakter
+        if (password.matches("^[0-9a-fA-F]{64}$")) {
+            return password.toLowerCase();
+        }
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(password.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 tidak tersedia", e);
+        }
+    }
+
     StafGudang login(String username, String password) {
         pesanError = null;
         String sql = "SELECT id_staf, username, password, nama_lengkap " +
@@ -15,7 +39,7 @@ class StafDAO {
         try (Connection conn = DatabaseHelper.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, username.trim());
-            ps.setString(2, password);
+            ps.setString(2, hashPassword(password));
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return new StafGudang(
@@ -59,7 +83,7 @@ class StafDAO {
         try (Connection conn = DatabaseHelper.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, staf.username.trim());
-            ps.setString(2, staf.password);
+            ps.setString(2, hashPassword(staf.password));
             ps.setString(3, staf.namaLengkap.trim());
             return ps.executeUpdate() > 0;
         } catch (SQLException e) {
@@ -74,7 +98,7 @@ class StafDAO {
         try (Connection conn = DatabaseHelper.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, staf.username.trim());
-            ps.setString(2, staf.password);
+            ps.setString(2, hashPassword(staf.password));
             ps.setString(3, staf.namaLengkap.trim());
             ps.setInt(4, staf.idStaf);
             return ps.executeUpdate() > 0;
