@@ -5,6 +5,7 @@ import javax.swing.table.DefaultTableModel;
 
 class PanelMonitoringStok extends JPanel {
     private final List<BatchBuah> daftarBatch;
+    private final BatchBuahDAO batchBuahDAO;
     private SimulasiKesegaranThread threadSimulasi;
 
     private final DefaultTableModel model = new DefaultTableModel(
@@ -21,8 +22,10 @@ class PanelMonitoringStok extends JPanel {
     private final JLabel lblStatus = new JLabel("Hari: 0 | 3 detik = 1 hari | Berjalan");
     private final JButton btnToggle = new JButton("Pause Thread");
 
-    PanelMonitoringStok(List<BatchBuah> daftarBatch) {
+    PanelMonitoringStok(List<BatchBuah> daftarBatch, BatchBuahDAO batchBuahDAO) {
         this.daftarBatch = daftarBatch;
+        this.batchBuahDAO = batchBuahDAO;
+
         setLayout(new BorderLayout(6, 6));
         setBorder(BorderFactory.createTitledBorder("Monitoring Stok & Kesegaran"));
 
@@ -50,6 +53,17 @@ class PanelMonitoringStok extends JPanel {
     String getSelectedIdBatch() {
         int baris = tabel.getSelectedRow();
         return baris >= 0 ? model.getValueAt(baris, 0).toString() : null;
+    }
+
+    void muatUlangDariDatabase() {
+        List<BatchBuah> dariDb = batchBuahDAO.ambilSemuaBatch();
+        if (batchBuahDAO.pesanError == null) {
+            synchronized (daftarBatch) {
+                daftarBatch.clear();
+                daftarBatch.addAll(dariDb);
+            }
+        }
+        refreshTabel();
     }
 
     void refreshTabel() {

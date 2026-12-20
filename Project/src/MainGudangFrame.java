@@ -10,11 +10,15 @@ public class MainGudangFrame extends JFrame {
 
     private final StafGudang stafAktif;
     private final List<BatchBuah> daftarBatch;
+    private final BatchBuahDAO batchBuahDAO = new BatchBuahDAO();
 
     private PanelInputBatch panelInputBatch;
     private PanelMonitoringStok panelMonitoringStok;
     private PanelTransaksiStok panelTransaksiStok;
     private PanelRiwayatTransaksi panelRiwayatTransaksi;
+
+    private SimulasiKesegaranThread simulasiThread;
+    private Thread threadRunner;
 
     private JLabel lblJumlahBatch;
 
@@ -44,6 +48,29 @@ public class MainGudangFrame extends JFrame {
         rootPanel.add(buatFooterPanel(), BorderLayout.SOUTH);
 
         sinkronkanData();
+        mulaiThreadSimulasi();
+    }
+
+    private void mulaiThreadSimulasi() {
+        simulasiThread = new SimulasiKesegaranThread(daftarBatch, () -> {
+            if (panelMonitoringStok != null) {
+                panelMonitoringStok.refreshTabel();
+            }
+            if (panelTransaksiStok != null) {
+                panelTransaksiStok.muatUlangBatch();
+            }
+            if (lblJumlahBatch != null) {
+                synchronized (daftarBatch) {
+                    lblJumlahBatch.setText("Batch aktif: " + daftarBatch.size());
+                }
+            }
+        });
+
+        panelMonitoringStok.setThreadSimulasi(simulasiThread);
+
+        threadRunner = new Thread(simulasiThread);
+        threadRunner.setDaemon(true);
+        threadRunner.start();
     }
 
     private JPanel buatHeaderPanel() {
@@ -103,8 +130,8 @@ public class MainGudangFrame extends JFrame {
     private JTabbedPane buatKontenTab() {
         Runnable refreshSemuaPanel = this::sinkronkanData;
 
-        panelInputBatch = new PanelInputBatch(daftarBatch, refreshSemuaPanel);
-        panelMonitoringStok = new PanelMonitoringStok(daftarBatch);
+        panelInputBatch = new PanelInputBatch(daftarBatch, batchBuahDAO, refreshSemuaPanel);
+        panelMonitoringStok = new PanelMonitoringStok(daftarBatch, batchBuahDAO);
         panelTransaksiStok = new PanelTransaksiStok(daftarBatch, stafAktif, refreshSemuaPanel);
         panelRiwayatTransaksi = new PanelRiwayatTransaksi(stafAktif);
 
@@ -162,6 +189,10 @@ public class MainGudangFrame extends JFrame {
             return;
         }
 
+        if (simulasiThread != null) {
+            simulasiThread.hentikan();
+        }
+
         dispose();
         LoginFrame loginFrame = new LoginFrame(stafBaru -> {
             if (stafBaru != null) {
@@ -173,13 +204,18 @@ public class MainGudangFrame extends JFrame {
 
     private void sinkronkanData() {
         if (panelMonitoringStok != null) {
-            panelMonitoringStok.refreshTabel();
+            panelMonitoringStok.muatUlangDariDatabase();
         }
         if (panelTransaksiStok != null) {
             panelTransaksiStok.muatUlangBatch();
         }
         if (panelRiwayatTransaksi != null) {
             panelRiwayatTransaksi.muatRiwayat();
+        }
+        if (lblJumlahBatch != null) {
+            synchronized (daftarBatch) {
+                lblJumlahBatch.setText("Batch aktif: " + daftarBatch.size());
+            }
         }
     }
 }
