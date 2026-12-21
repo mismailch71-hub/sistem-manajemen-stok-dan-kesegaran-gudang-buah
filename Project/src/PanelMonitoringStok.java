@@ -1,6 +1,9 @@
 import java.awt.*;
 import java.util.List;
 import javax.swing.*;
+import javax.swing.border.CompoundBorder;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import javax.swing.table.DefaultTableModel;
 
 class PanelMonitoringStok extends JPanel {
@@ -9,9 +12,7 @@ class PanelMonitoringStok extends JPanel {
     private SimulasiKesegaranThread threadSimulasi;
 
     private final DefaultTableModel model = new DefaultTableModel(
-            new String[]{"ID Batch", "Nama Buah", "Kategori", "Stok (kg)", "Harga Awal", "Harga Aktif/kg", "Usia (Hari)", "Kesegaran & Kegunaan"},
-            0
-    ) {
+            new String[]{"ID Batch", "Nama Buah", "Kategori", "Stok (kg)", "Harga Awal", "Harga Aktif/kg", "Usia (Hari)", "Kesegaran & Kegunaan"}, 0) {
         @Override
         public boolean isCellEditable(int row, int col) {
             return false;
@@ -20,20 +21,45 @@ class PanelMonitoringStok extends JPanel {
 
     private final JTable tabel = new JTable(model);
     private final JLabel lblStatus = new JLabel("Hari: 0 | 3 detik = 1 hari | Berjalan");
-    private final JButton btnToggle = new JButton("Pause Thread");
+    private final JButton btnToggle = Theme.buatTombolUtama("Pause Thread");
 
     PanelMonitoringStok(List<BatchBuah> daftarBatch, BatchBuahDAO batchBuahDAO) {
         this.daftarBatch = daftarBatch;
         this.batchBuahDAO = batchBuahDAO;
 
-        setLayout(new BorderLayout(6, 6));
-        setBorder(BorderFactory.createTitledBorder("Monitoring Stok & Kesegaran"));
+        setLayout(new BorderLayout(10, 12));
+        setBackground(Theme.BG_UTAMA);
+        setBorder(new CompoundBorder(
+                new LineBorder(Theme.BORDER_HALUS, 1),
+                new EmptyBorder(20, 25, 20, 25)
+        ));
 
-        add(new JScrollPane(tabel), BorderLayout.CENTER);
+        JLabel judul = new JLabel("MONITORING STOK & KESEGARAN");
+        judul.setFont(new Font("Arial", Font.BOLD, 20));
+        judul.setForeground(Theme.HEADER_GELAP);
+        JPanel panelJudul = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        panelJudul.setOpaque(false);
+        panelJudul.add(judul);
+        add(panelJudul, BorderLayout.NORTH);
 
-        JPanel bawah = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
-        bawah.add(lblStatus);
-        bawah.add(btnToggle);
+        Theme.gayakanTabel(tabel);
+        JScrollPane scroll = new JScrollPane(tabel);
+        scroll.setBorder(new LineBorder(Theme.BORDER_HALUS, 1));
+        scroll.getViewport().setBackground(Color.WHITE);
+        add(scroll, BorderLayout.CENTER);
+
+        JPanel bawah = new JPanel(new BorderLayout());
+        bawah.setBackground(Color.WHITE);
+        bawah.setBorder(new CompoundBorder(
+                new LineBorder(Theme.BORDER_HALUS, 1),
+                new EmptyBorder(8, 12, 8, 12)
+        ));
+
+        lblStatus.setFont(Theme.FONT_LABEL);
+        lblStatus.setForeground(Theme.AKSEN_UTAMA);
+
+        bawah.add(lblStatus, BorderLayout.WEST);
+        bawah.add(btnToggle, BorderLayout.EAST);
         add(bawah, BorderLayout.SOUTH);
 
         btnToggle.addActionListener(e -> {
@@ -67,7 +93,12 @@ class PanelMonitoringStok extends JPanel {
     }
 
     void refreshTabel() {
+        String idTerpilih = getSelectedIdBatch();
+
         model.setRowCount(0);
+        int indexDipilih = -1;
+        int rowIndex = 0;
+
         synchronized (daftarBatch) {
             for (BatchBuah b : daftarBatch) {
                 if (b.stokKg > 0.0001) {
@@ -82,9 +113,19 @@ class PanelMonitoringStok extends JPanel {
                             b.usiaHari,
                             info
                     });
+
+                    if (idTerpilih != null && b.idBatch.equals(idTerpilih)) {
+                        indexDipilih = rowIndex;
+                    }
+                    rowIndex++;
                 }
             }
         }
+
+        if (indexDipilih >= 0) {
+            tabel.setRowSelectionInterval(indexDipilih, indexDipilih);
+        }
+
         if (threadSimulasi != null) {
             String status = threadSimulasi.isDijeda() ? "Dijeda" : "Berjalan";
             lblStatus.setText("Hari: " + threadSimulasi.getHariSimulasi() + " | 3 detik = 1 hari | " + status);

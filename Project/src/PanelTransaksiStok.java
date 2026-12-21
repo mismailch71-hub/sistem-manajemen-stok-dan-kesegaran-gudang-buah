@@ -8,13 +8,6 @@ import javax.swing.event.DocumentListener;
 
 public class PanelTransaksiStok extends JPanel {
 
-    // Warna tema sesuai screenshot UI Gudang Buah
-    private static final Color HIJAU_UTAMA = new Color(0x1E, 0x46, 0x31);
-    private static final Color BG_PANEL    = new Color(0xF4, 0xF8, 0xF5);
-    private static final Color BG_MINT     = new Color(0xE4, 0xF0, 0xE8);
-    private static final Color WARNA_BORDER = new Color(0xC9, 0xD8, 0xCE);
-    private static final Color WARNA_TEKS   = new Color(0x1F, 0x2D, 0x24);
-
     private final List<BatchBuah> daftarBatch;
     private final StafGudang stafAktif;
     private final Runnable saatBerubah;
@@ -47,11 +40,11 @@ public class PanelTransaksiStok extends JPanel {
     private void buatKomponen() {
         txtIdTransaksi = new JTextField(15);
         txtIdTransaksi.setEditable(false);
+        Theme.gayakanInput(txtIdTransaksi);
         txtIdTransaksi.setBackground(new Color(0xEE, 0xF1, 0xEF));
-        gayaBorderField(txtIdTransaksi);
 
         cmbBatch = new JComboBox<>();
-        cmbBatch.setBackground(Color.WHITE);
+        Theme.gayakanCombo(cmbBatch);
         cmbBatch.setRenderer(new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index,
@@ -66,26 +59,33 @@ public class PanelTransaksiStok extends JPanel {
         });
 
         cmbStatus = new JComboBox<>(new String[]{"MASUK", "TERDISTRIBUSI", "BUSUK", "RUSAK"});
-        cmbStatus.setBackground(Color.WHITE);
+        Theme.gayakanCombo(cmbStatus);
 
-        txtJumlahKg = buatFieldInput();
-        txtHargaPerKg = buatFieldInput();
-        txtTujuanSumber = buatFieldInput();
-        txtKeterangan = buatFieldInput();
+        txtJumlahKg = new JTextField(15);
+        Theme.gayakanInput(txtJumlahKg);
+
+        txtHargaPerKg = new JTextField(15);
+        Theme.gayakanInput(txtHargaPerKg);
+
+        txtTujuanSumber = new JTextField(15);
+        Theme.gayakanInput(txtTujuanSumber);
+
+        txtKeterangan = new JTextField(15);
+        Theme.gayakanInput(txtKeterangan);
 
         lblTujuanSumber = new JLabel("Sumber / Supplier");
         lblTotalNilai = new JLabel("Rp 0");
         lblTotalNilai.setFont(new Font("Arial", Font.BOLD, 13));
-        lblTotalNilai.setForeground(HIJAU_UTAMA);
+        lblTotalNilai.setForeground(Theme.HEADER_GELAP);
         lblTotalNilai.setOpaque(true);
-        lblTotalNilai.setBackground(BG_MINT);
+        lblTotalNilai.setBackground(Theme.TEKS_SOFT_HIJAU);
         lblTotalNilai.setBorder(new CompoundBorder(
-                new LineBorder(WARNA_BORDER, 1),
+                new LineBorder(Theme.BORDER_HALUS, 1, true),
                 new EmptyBorder(6, 10, 6, 10)
         ));
 
-        btnProses = new JButton("Catat Pergerakan");
-        btnRefresh = new JButton("Refresh Batch");
+        btnProses = Theme.buatTombolUtama("Catat Pergerakan");
+        btnRefresh = Theme.buatTombolSekunder("Refresh Batch");
 
         cmbBatch.addActionListener(e -> perbaruiHargaOtomatis());
         cmbStatus.addActionListener(e -> perbaruiLabelTujuan());
@@ -99,30 +99,36 @@ public class PanelTransaksiStok extends JPanel {
         txtHargaPerKg.getDocument().addDocumentListener(listenerHitung);
 
         btnProses.addActionListener(e -> prosesTransaksi());
-        btnRefresh.addActionListener(e -> muatUlangBatch());
+        btnRefresh.addActionListener(e -> {
+            muatUlangBatch();
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Daftar batch berhasil disinkronkan dari database.",
+                    "Refresh Batch",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+        });
     }
 
     private void buatTampilan() {
         setLayout(new BorderLayout(10, 12));
-        setBackground(BG_PANEL);
+        setBackground(Theme.BG_UTAMA);
         setBorder(new CompoundBorder(
-                new LineBorder(WARNA_BORDER, 1),
+                new LineBorder(Theme.BORDER_HALUS, 1),
                 new EmptyBorder(20, 25, 20, 25)
         ));
 
-        // Judul panel mengikuti gaya screenshot
         JLabel judul = new JLabel("TRANSAKSI & PERGERAKAN STOK");
         judul.setFont(new Font("Arial", Font.BOLD, 20));
-        judul.setForeground(Color.BLACK);
+        judul.setForeground(Theme.HEADER_GELAP);
+
         JPanel panelJudul = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         panelJudul.setOpaque(false);
         panelJudul.add(judul);
-        add(panelJudul, BorderLayout.NORTH);
 
-        // Form 2 kolom (label kiri, input lebar di kanan)
         JPanel form = new JPanel(new GridBagLayout());
         form.setOpaque(false);
-        form.setBorder(new EmptyBorder(12, 0, 12, 0));
+        form.setBorder(new EmptyBorder(15, 10, 15, 10));
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(8, 8, 8, 8);
@@ -138,47 +144,29 @@ public class PanelTransaksiStok extends JPanel {
         tambahBaris(form, gbc, baris++, lblTujuanSumber, txtTujuanSumber);
         tambahBaris(form, gbc, baris++, new JLabel("Keterangan"), txtKeterangan);
 
-        JPanel bungkusForm = new JPanel(new BorderLayout());
-        bungkusForm.setOpaque(false);
-        bungkusForm.add(form, BorderLayout.NORTH);
-        add(bungkusForm, BorderLayout.CENTER);
-
-        // Tombol di tengah bawah seperti screenshot Input Batch
-        JPanel panelTombol = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 8));
+        JPanel panelTombol = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
         panelTombol.setOpaque(false);
         panelTombol.add(btnProses);
         panelTombol.add(btnRefresh);
+
+        add(panelJudul, BorderLayout.NORTH);
+        add(form, BorderLayout.CENTER);
         add(panelTombol, BorderLayout.SOUTH);
     }
 
-    private JTextField buatFieldInput() {
-        JTextField field = new JTextField(15);
-        field.setBackground(Color.WHITE);
-        field.setForeground(WARNA_TEKS);
-        gayaBorderField(field);
-        return field;
-    }
-
-    private void gayaBorderField(JTextField field) {
-        field.setBorder(new CompoundBorder(
-                new LineBorder(WARNA_BORDER, 1),
-                new EmptyBorder(5, 8, 5, 8)
-        ));
-    }
-
     private void tambahBaris(JPanel panel, GridBagConstraints gbc, int baris, JLabel label, JComponent input) {
-        label.setForeground(WARNA_TEKS);
+        label.setFont(Theme.FONT_LABEL);
+        label.setForeground(Theme.TEKS_UTAMA);
         gbc.gridx = 0;
         gbc.gridy = baris;
-        gbc.weightx = 0.15;
+        gbc.weightx = 0.2;
         panel.add(label, gbc);
 
         gbc.gridx = 1;
-        gbc.weightx = 0.85;
+        gbc.weightx = 0.8;
         panel.add(input, gbc);
     }
 
-    // Mengambil ulang daftar batch dari MySQL dan menyinkronkan ke list bersama
     public void muatUlangBatch() {
         String idTerpilih = null;
         if (cmbBatch.getSelectedItem() instanceof BatchBuah) {
@@ -277,7 +265,6 @@ public class PanelTransaksiStok extends JPanel {
         String ketGabungan = gabungKeterangan(status, tujuan, ket);
         int idStaf = (stafAktif != null) ? stafAktif.idStaf : 1;
 
-        // Buat objek sesuai hierarki OOP TransaksiGudang
         TransaksiGudang trx;
         if ("MASUK".equals(status)) {
             trx = new TransaksiMasuk(idTrx, batch.idBatch, idStaf, jumlahKg, hargaPerKg);
@@ -285,7 +272,6 @@ public class PanelTransaksiStok extends JPanel {
             trx = new TransaksiKeluar(idTrx, batch.idBatch, idStaf, jumlahKg, hargaPerKg, ketGabungan);
         }
 
-        // Simpan transaksi + update stok_kg + simpan stok_keluar dalam satu transaksi JDBC
         boolean berhasil = transaksiDAO.prosesTransaksiDanStok(trx, status, ketGabungan);
         if (!berhasil) {
             JOptionPane.showMessageDialog(this,
@@ -294,7 +280,6 @@ public class PanelTransaksiStok extends JPanel {
             return;
         }
 
-        // Perbarui stok di memory agar langsung sinkron di PanelMonitoringStok
         synchronized (daftarBatch) {
             if ("MASUK".equals(status)) {
                 batch.tambahStok(jumlahKg);

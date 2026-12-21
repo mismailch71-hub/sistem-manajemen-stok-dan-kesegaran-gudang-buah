@@ -112,7 +112,15 @@ public class MainGudangFrame extends JFrame {
         badgePetugas.setBorder(new EmptyBorder(7, 12, 7, 12));
 
         JButton btnRefresh = Theme.buatTombol("Refresh", Theme.AKSEN_HOVER, Theme.KARTU_PUTIH);
-        btnRefresh.addActionListener(e -> sinkronkanData());
+        btnRefresh.addActionListener(e -> {
+            sinkronkanData();
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Data berhasil disinkronkan dari database.",
+                    "Refresh Selesai",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+        });
 
         JButton btnLogout = Theme.buatTombolBahaya("Logout");
         btnLogout.addActionListener(e -> prosesLogout());
@@ -192,6 +200,9 @@ public class MainGudangFrame extends JFrame {
         if (simulasiThread != null) {
             simulasiThread.hentikan();
         }
+        if (threadRunner != null) {
+            threadRunner.interrupt();
+        }
 
         dispose();
         LoginFrame loginFrame = new LoginFrame(stafBaru -> {
@@ -203,6 +214,9 @@ public class MainGudangFrame extends JFrame {
     }
 
     private void sinkronkanData() {
+        if (panelInputBatch != null) {
+            panelInputBatch.muatJenisBuah();
+        }
         if (panelMonitoringStok != null) {
             panelMonitoringStok.muatUlangDariDatabase();
         }

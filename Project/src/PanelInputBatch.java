@@ -1,5 +1,7 @@
 import javax.swing.*;
+import javax.swing.border.CompoundBorder;
 import javax.swing.border.EmptyBorder;
+import javax.swing.border.LineBorder;
 import java.awt.*;
 import java.util.List;
 
@@ -34,18 +36,30 @@ public class PanelInputBatch extends JPanel {
     private void buatKomponen() {
         txtIdBatch = new JTextField(15);
         txtIdBatch.setEditable(false);
+        Theme.gayakanInput(txtIdBatch);
+        txtIdBatch.setBackground(new Color(0xEE, 0xF1, 0xEF));
 
         cmbJenis = new JComboBox<>();
+        Theme.gayakanCombo(cmbJenis);
+
         txtNamaJenisBaru = new JTextField(15);
+        Theme.gayakanInput(txtNamaJenisBaru);
+
         cmbKategoriBaru = new JComboBox<>(new String[]{"TAHAN_LAMA", "SEDANG", "CEPAT_MATANG"});
+        Theme.gayakanCombo(cmbKategoriBaru);
+
         txtBeratKg = new JTextField(15);
+        Theme.gayakanInput(txtBeratKg);
+
         txtHargaKg = new JTextField(15);
+        Theme.gayakanInput(txtHargaKg);
 
         cmbLevel = buatComboLevel();
         cmbLevel.setSelectedItem(5);
+        Theme.gayakanCombo(cmbLevel);
 
-        btnSimpan = new JButton("Simpan Batch");
-        btnEdit = new JButton("Edit Batch");
+        btnSimpan = Theme.buatTombolUtama("Simpan Batch");
+        btnEdit = Theme.buatTombolSekunder("Edit Batch");
 
         // Cukup pakai ActionListener di dropdown Jenis Buah
         cmbJenis.addActionListener(e -> perbaruiStatusKategori());
@@ -86,22 +100,32 @@ public class PanelInputBatch extends JPanel {
         if (pilihDariDropdown) {
             cmbKategoriBaru.setSelectedItem(pilihan.kategori);
             cmbKategoriBaru.setEnabled(false);
+            txtNamaJenisBaru.setText("");
+            txtNamaJenisBaru.setEnabled(false);
         } else {
             cmbKategoriBaru.setEnabled(true);
+            txtNamaJenisBaru.setEnabled(true);
         }
     }
 
     private void buatTampilan() {
-        setLayout(new BorderLayout());
-        setBorder(new EmptyBorder(20, 25, 20, 25));
+        setLayout(new BorderLayout(10, 12));
+        setBackground(Theme.BG_UTAMA);
+        setBorder(new CompoundBorder(
+                new LineBorder(Theme.BORDER_HALUS, 1),
+                new EmptyBorder(20, 25, 20, 25)
+        ));
 
         JLabel judul = new JLabel("INPUT DATA BATCH BUAH");
         judul.setFont(new Font("Arial", Font.BOLD, 20));
+        judul.setForeground(Theme.HEADER_GELAP);
 
-        JPanel panelJudul = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JPanel panelJudul = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        panelJudul.setOpaque(false);
         panelJudul.add(judul);
 
         JPanel panelForm = new JPanel(new GridBagLayout());
+        panelForm.setOpaque(false);
         panelForm.setBorder(new EmptyBorder(15, 10, 15, 10));
 
         GridBagConstraints gbc = new GridBagConstraints();
@@ -118,6 +142,7 @@ public class PanelInputBatch extends JPanel {
         tambahBaris(panelForm, gbc, baris++, "Level Kesegaran", cmbLevel);
 
         JPanel panelTombol = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 10));
+        panelTombol.setOpaque(false);
         panelTombol.add(btnSimpan);
         panelTombol.add(btnEdit);
 
@@ -127,12 +152,17 @@ public class PanelInputBatch extends JPanel {
     }
 
     private void tambahBaris(JPanel panel, GridBagConstraints gbc, int baris, String teks, JComponent komponen) {
+        JLabel label = new JLabel(teks);
+        label.setFont(Theme.FONT_LABEL);
+        label.setForeground(Theme.TEKS_UTAMA);
+
         gbc.gridx = 0;
         gbc.gridy = baris;
-        gbc.weightx = 0;
-        panel.add(new JLabel(teks), gbc);
+        gbc.weightx = 0.2;
+        panel.add(label, gbc);
+
         gbc.gridx = 1;
-        gbc.weightx = 1;
+        gbc.weightx = 0.8;
         panel.add(komponen, gbc);
     }
 
@@ -190,6 +220,14 @@ public class PanelInputBatch extends JPanel {
             return;
         }
 
+        if (dropdownDipilih && !namaJenisBaru.isEmpty()) {
+            JOptionPane.showMessageDialog(this,
+                    "Jangan mengisi keduanya sekaligus.\n" +
+                    "Pilih salah satu: gunakan dropdown atau isi Nama Jenis Buah Baru.",
+                    "Validasi", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
         try {
             String idBatch = txtIdBatch.getText().trim();
             if (idBatch.isEmpty()) {
@@ -209,6 +247,19 @@ public class PanelInputBatch extends JPanel {
                 if (!namaJenisBaru.matches("[\\p{L} ]+")) {
                     throw new IllegalArgumentException("Nama jenis buah hanya boleh berisi huruf dan spasi.");
                 }
+
+                // Cek apakah nama buah sudah terdaftar di dropdown agar tidak bentrok kategori
+                for (int i = 0; i < cmbJenis.getItemCount(); i++) {
+                    BatchBuahDAO.JenisBuahItem item = cmbJenis.getItemAt(i);
+                    if (item.idJenis > 0 && item.namaBuah.equalsIgnoreCase(namaJenisBaru)) {
+                        JOptionPane.showMessageDialog(this,
+                                "Jenis buah '" + item.namaBuah + "' sudah terdaftar sebagai " + item.kategori +
+                                ".\nSilakan pilih dari dropdown Jenis Buah.",
+                                "Jenis Buah Sudah Ada", JOptionPane.WARNING_MESSAGE);
+                        return;
+                    }
+                }
+
                 idJenisFinal = batchBuahDAO.tambahAtauAmbilIdJenis(namaJenisBaru, kategoriBaru);
                 if (idJenisFinal <= 0) {
                     JOptionPane.showMessageDialog(this,
@@ -278,34 +329,15 @@ public class PanelInputBatch extends JPanel {
             return;
         }
 
-        List<BatchBuahDAO.JenisBuahItem> daftarJenis = batchBuahDAO.ambilSemuaJenisBuah();
-        if (daftarJenis.isEmpty()) {
-            JOptionPane.showMessageDialog(this, "Daftar jenis buah kosong.");
-            return;
-        }
-
-        BatchBuahDAO.JenisBuahItem[] opsiJenis = daftarJenis.toArray(new BatchBuahDAO.JenisBuahItem[0]);
-        BatchBuahDAO.JenisBuahItem jenisDefault = opsiJenis[0];
-        for (BatchBuahDAO.JenisBuahItem item : opsiJenis) {
-            if (item.idJenis == batchLama.idJenis) {
-                jenisDefault = item;
-                break;
-            }
-        }
-
-        BatchBuahDAO.JenisBuahItem jenisBaru = (BatchBuahDAO.JenisBuahItem) JOptionPane.showInputDialog(
-                this, "Pilih jenis buah:", "Edit Jenis Buah",
-                JOptionPane.QUESTION_MESSAGE, null, opsiJenis, jenisDefault);
-        if (jenisBaru == null) {
-            return;
-        }
-
+        // Identitas buah (idJenis, namaBuah, kategori) tidak diubah agar batch tidak tertukar
         JTextField fieldBerat = new JTextField(String.valueOf(batchLama.stokKg));
         JTextField fieldHarga = new JTextField(String.valueOf(batchLama.hargaAwalPerKg));
         JComboBox<Integer> fieldLevel = buatComboLevel();
         fieldLevel.setSelectedItem(batchLama.levelKesegaran);
 
         JPanel panelEdit = new JPanel(new GridLayout(0, 2, 8, 8));
+        panelEdit.add(new JLabel("Jenis Buah:"));
+        panelEdit.add(new JLabel(batchLama.namaBuah + " (" + batchLama.kategori + ")"));
         panelEdit.add(new JLabel("Berat Stok (Kg):"));
         panelEdit.add(fieldBerat);
         panelEdit.add(new JLabel("Harga Awal per Kg (Rp):"));
@@ -325,8 +357,8 @@ public class PanelInputBatch extends JPanel {
             int level = (Integer) fieldLevel.getSelectedItem();
 
             BatchBuah batchBaru = BatchBuah.buatBatch(
-                    jenisBaru.kategori, batchLama.idBatch, jenisBaru.idJenis,
-                    jenisBaru.namaBuah, berat, harga, batchLama.usiaHari, level);
+                    batchLama.kategori, batchLama.idBatch, batchLama.idJenis,
+                    batchLama.namaBuah, berat, harga, batchLama.usiaHari, level);
 
             if (!batchBuahDAO.editBatch(batchBaru)) {
                 JOptionPane.showMessageDialog(this,
